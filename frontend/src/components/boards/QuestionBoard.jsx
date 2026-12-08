@@ -11,6 +11,7 @@ const COLOR_CODES = {
 const EASY_OPERATORS = ['+', '−'];
 const HARD_OPERATORS = ['+', '−', '×', '÷'];
 const WRONG_ANSWER_OFFSETS = [-20, -10, -5, -2, 2, 5, 10, 20];
+const SMALL_ANSWER_OFFSETS = [-3, -2, -1, 1, 2, 3, 4, 5];
 
 function chooseRandom(items) {
   const randomIndex = Math.floor(Math.random() * items.length);
@@ -33,6 +34,17 @@ function createStroopQuestion(difficulty) {
 }
 
 function createMathQuestion(difficulty) {
+  // Mix direct-answer and missing-number questions for variety.
+  const shouldFillInMissingNumber = Math.random() < 0.5;
+
+  if (shouldFillInMissingNumber) {
+    return createMissingNumberQuestion(difficulty);
+  }
+
+  return createRegularMathQuestion(difficulty);
+}
+
+function createRegularMathQuestion(difficulty) {
   const operators = difficulty === 'hard' ? HARD_OPERATORS : EASY_OPERATORS;
   const operator = chooseRandom(operators);
   let firstNumber = randomNumberBetween(10, 89);
@@ -62,8 +74,114 @@ function createMathQuestion(difficulty) {
   };
 }
 
-function randomNumberBetween(minimum, maximum) {
-  return Math.floor(Math.random() * (maximum - minimum + 1)) + minimum;
+function createMissingNumberQuestion(difficulty) {
+  const operators = difficulty === 'hard' ? HARD_OPERATORS : EASY_OPERATORS;
+  const operator = chooseRandom(operators);
+  const missingSide = chooseRandom(['left', 'right']);
+
+  if (operator === '+') {
+    return createMissingAddition(missingSide, difficulty);
+  }
+
+  if (operator === '−') {
+    return createMissingSubtraction(missingSide, difficulty);
+  }
+
+  if (operator === '×') {
+    return createMissingMultiplication(missingSide);
+  }
+
+  return createMissingDivision(missingSide);
+}
+
+function createMissingAddition(missingSide, difficulty) {
+  const minimum = difficulty === 'hard' ? 20 : 10;
+  const maximum = difficulty === 'hard' ? 80 : 50;
+  const missingNumber = randomNumberBetween(minimum, maximum);
+  const knownNumber = randomNumberBetween(minimum, maximum);
+  const result = missingNumber + knownNumber;
+  let firstNumber;
+  let secondNumber;
+
+  if (missingSide === 'left') {
+    firstNumber = '?';
+    secondNumber = knownNumber;
+  } else {
+    firstNumber = knownNumber;
+    secondNumber = '?';
+  }
+
+  return makeMissingNumberQuestion(firstNumber, '+', secondNumber, result, missingNumber);
+}
+
+function createMissingSubtraction(missingSide, difficulty) {
+  const minimum = difficulty === 'hard' ? 20 : 10;
+  const maximum = difficulty === 'hard' ? 80 : 50;
+  let firstNumber;
+  let secondNumber;
+  let result;
+  let missingNumber;
+
+  if (missingSide === 'left') {
+    secondNumber = randomNumberBetween(minimum, maximum);
+    result = randomNumberBetween(minimum, maximum);
+    missingNumber = secondNumber + result;
+    firstNumber = '?';
+  } else {
+    firstNumber = randomNumberBetween(minimum * 2, maximum * 2);
+    missingNumber = randomNumberBetween(minimum, firstNumber);
+    result = firstNumber - missingNumber;
+    secondNumber = '?';
+  }
+
+  return makeMissingNumberQuestion(firstNumber, '−', secondNumber, result, missingNumber);
+}
+
+function createMissingMultiplication(missingSide) {
+  const missingNumber = randomNumberBetween(5, 15);
+  const knownNumber = randomNumberBetween(5, 15);
+  const result = missingNumber * knownNumber;
+  let firstNumber;
+  let secondNumber;
+
+  if (missingSide === 'left') {
+    firstNumber = '?';
+    secondNumber = knownNumber;
+  } else {
+    firstNumber = knownNumber;
+    secondNumber = '?';
+  }
+
+  return makeMissingNumberQuestion(firstNumber, '×', secondNumber, result, missingNumber);
+}
+
+function createMissingDivision(missingSide) {
+  let firstNumber;
+  let secondNumber;
+  let result;
+  let missingNumber;
+
+  if (missingSide === 'left') {
+    secondNumber = randomNumberBetween(3, 15);
+    result = randomNumberBetween(3, 15);
+    missingNumber = secondNumber * result;
+    firstNumber = '?';
+  } else {
+    result = randomNumberBetween(3, 15);
+    missingNumber = randomNumberBetween(3, 15);
+    firstNumber = result * missingNumber;
+    secondNumber = '?';
+  }
+
+  return makeMissingNumberQuestion(firstNumber, '÷', secondNumber, result, missingNumber);
+}
+
+function makeMissingNumberQuestion(firstNumber, operator, secondNumber, result, answer) {
+  return {
+    prompt: `${firstNumber} ${operator} ${secondNumber} = ${result}`,
+    answer,
+    options: createMathOptions(answer),
+  };
 }
 
 function calculateAnswer(firstNumber, secondNumber, operator) {
@@ -73,12 +191,19 @@ function calculateAnswer(firstNumber, secondNumber, operator) {
   return firstNumber / secondNumber;
 }
 
+function randomNumberBetween(minimum, maximum) {
+  return Math.floor(Math.random() * (maximum - minimum + 1)) + minimum;
+}
+
 function createMathOptions(correctAnswer) {
   const options = new Set([correctAnswer]);
+  const offsets = correctAnswer <= 10
+    ? SMALL_ANSWER_OFFSETS
+    : WRONG_ANSWER_OFFSETS;
 
   // A Set prevents duplicate buttons if the same wrong answer is picked twice.
   while (options.size < 4) {
-    const offset = chooseRandom(WRONG_ANSWER_OFFSETS);
+    const offset = chooseRandom(offsets);
     const wrongAnswer = Math.max(0, correctAnswer + offset);
     options.add(wrongAnswer);
   }

@@ -65,14 +65,17 @@ function GameIntro({ game, config, best }) {
   }
 
   if (game === 'quick-math') {
+    const isEasyDifficulty = config.difficulty === 'easy';
+
     return (
       <>
         <ComboNote />
         <div className="demo">
           <small>GIVE YOUR BRAIN A WARM-UP</small>
-          <strong>24 + 18</strong>
+          <strong>{isEasyDifficulty ? '18 + ? = 35' : '144 ÷ ? = 12'}</strong>
           <span>
-            ✓ &nbsp;42<small>+20 points</small>
+            ✓ &nbsp;{isEasyDifficulty ? '17' : '12'}
+            <small>+20 points</small>
           </span>
         </div>
         <BestNote config={config} best={best} />
