@@ -1,10 +1,11 @@
-# Frontend
+﻿# Frontend
 
-React + Vite frontend for the AI Brain Training project. Home, setup, gameplay, and results screens are native React components; games do not use embedded HTML pages.
+React + Vite frontend for AI Mind Training. The home page, game setup, gameplay,
+and results are React components.
 
-## Start
+## Start the frontend
 
-Start the backend in a second terminal first, following `../backend/README.md`. The frontend requests its game list from that backend.
+Start the backend in another terminal first; see `../backend/README.md`.
 
 ```powershell
 cd frontend
@@ -12,51 +13,77 @@ npm install
 npm run dev
 ```
 
-The Vite development server forwards `/api` requests to `http://localhost:5000`. To use another backend address, set `VITE_BACKEND_PROXY_TARGET` before starting Vite, or set `VITE_API_BASE_URL` to the backend root URL (for example, `http://localhost:5000`).
+Vite forwards `/api` requests to `http://localhost:5000`. To change the backend
+address, set `VITE_BACKEND_PROXY_TARGET`, or set `VITE_API_BASE_URL` to the full
+backend URL, such as `http://localhost:5000`.
 
-If the built-in game catalog appears, the frontend is using its local fallback. To restore the live catalog, check `http://localhost:5000/api/health`; it should say `"database":"connected"`. Otherwise check the backend terminal and Atlas network/database settings.
+The home page still shows games if the database is unavailable. If it shows the
+local catalog instead of the live one, check `http://localhost:5000/api/health`
+and the backend terminal.
 
 ## Routes
 
-- `/` — games listing
-- `/games/stroop/{setup|gameplay|results}`
-- `/games/memory-match/{setup|gameplay|results}`
-- `/games/word-hunt/{setup|gameplay|results}`
-- `/games/quick-math/{setup|gameplay|results}`
-- `/games/ball-tracker/{setup|gameplay|results}`
+- `/` — games list
+- `/games/stroop/setup`, `/games/stroop/gameplay`, `/games/stroop/results`
+- `/games/memory-match/setup`, `/games/memory-match/gameplay`, `/games/memory-match/results`
+- `/games/word-hunt/setup`, `/games/word-hunt/gameplay`, `/games/word-hunt/results`
+- `/games/quick-math/setup`, `/games/quick-math/gameplay`, `/games/quick-math/results`
+- `/games/ball-tracker/setup`, `/games/ball-tracker/gameplay`, `/games/ball-tracker/results`
 
-Game screens and mechanics live in `src/games`, `src/components/boards`, and shared React components. Shared styling is in `src/styles.css`. The home page uses the backend catalog when available and falls back to built-in records when it is not.
+## Where to find code
 
-## How the app is organized
+- `src/App.jsx` reads the URL and selects the page.
+- `src/pages/HomePage.jsx` loads the game list and shows game cards.
+- `src/games/` keeps each game's code and information in its own folder.
+- `src/games/index.js` lists the games and lets the app look them up by ID.
+- `src/components/shared/` contains layouts used by every game: setup, gameplay,
+  results, and the component that connects those screens.
+- `src/components/AppHeader.jsx` contains the shared game navigation.
+- `src/lib/gameStorage.js` contains shared browser-storage and game helpers.
+- `src/lib/api.js` loads the game list from the backend.
+- `src/data/fallbackGames.js` builds a local game list from the game folders.
+- `src/styles.css` contains the app's shared styles and responsive layouts.
 
-- `src/main.jsx` starts React and loads the shared stylesheet.
-- `src/App.jsx` reads the URL and displays the matching page.
-- `src/pages/HomePage.jsx` loads and displays the game catalog.
-- `src/games/` contains one small entry component for each game. Each entry passes its game name to the shared game flow.
-- `src/components/GameExperience.jsx` connects setup, gameplay, and results for every game.
-- `src/components/SetupScreen.jsx`, `GamePlayScreen.jsx`, and `ResultsScreen.jsx` are shared screens.
-- `src/components/boards/` contains each game's interactive board.
-- `src/data/gameData.js` holds titles, instructions, defaults, and display text for all games.
-- `src/lib/gameStorage.js` contains browser storage helpers and small shared functions.
-- `src/lib/api.js` makes the request used to load the catalog from the backend.
-- `src/styles.css` contains the styles shared by the app.
-- `src/AddClass.jsx` is a standalone class and section component. It is not connected to the current app routes.
+### Inside a game folder
 
-## What happens when someone plays
+For example, `src/games/memory-match/` contains:
 
-1. The home page requests the game catalog from `GET /api/games`.
-2. Selecting a game opens its setup URL, for example `/games/word-hunt/setup`.
-3. The shared setup screen reads that game's settings from `gameData.js` and browser storage.
-4. Starting the game saves its settings and opens the gameplay URL.
-5. A board reports answers and points to `GamePlayScreen`, which keeps the shared score and timer.
-6. When the board finishes, the game result and best score are saved in browser storage and the results URL opens.
+- `game.js` — the title, setup choices, board, score rules, and result text for
+  Memory Match.
+- `MemoryMatchBoard.jsx` — the playable game board.
+- `SetupInfo.jsx` — the example shown on the setup screen.
+- `HomeIcon.jsx` — the small illustration shown on the home page.
 
-The home page uses the backend game catalog when it is available. If the API is unreachable or the database has no game records, it shows the built-in catalog in `src/data/fallbackGames.js` instead. Game settings and scores are saved in the browser's `localStorage`, so they stay on that device. The games themselves do not need a database connection once the page is open.
+Other game folders use the same idea. Their board files are named for the game
+or the board type, such as `WordHuntBoard.jsx` and `QuestionBoard.jsx`.
 
-## Beginner-friendly code notes
+## How a game runs
 
-- Keep game-specific rules in that game's board component; keep shared score, timer, and screen behavior in the shared components.
-- Add a new game's title, instructions, and setup choices to `gameData.js` so display text stays in one place.
-- Use descriptive names for state and functions. Add comments to explain why logic is needed, especially for timers and game rules.
-- Components use `.jsx`; plain data and helper functions use `.js`.
-- A new game also needs a route in `App.jsx`, a catalog key in `HomePage.jsx`, a small entry file in `src/games/`, and a board choice in `GamePlayScreen.jsx`.
+1. The home page requests `GET /api/games`. If that request fails, it uses the
+   local catalog generated from each game's information.
+2. A game card opens that game's setup route.
+3. The shared setup layout reads the options listed in that game's `game.js`.
+4. Starting the game saves its settings in `localStorage` and opens its gameplay
+   route.
+5. The game's board sends answers and points to the shared gameplay screen.
+6. The shared gameplay screen tracks score and time. The game definition supplies
+   its own board rules and score details.
+7. When play ends, the result and best score are saved in `localStorage`, then
+   the results route opens.
+
+The backend provides the home-page catalog. The games and their settings run in
+the frontend, and saved settings and scores stay in the current browser.
+
+## Add or update a game
+
+1. Create a folder under `src/games/`, for example `src/games/my-game/`.
+2. Add `game.js` with the game ID, title, settings, board, setup information,
+   home icon, and game-specific score/result functions.
+3. Add the board component, `SetupInfo.jsx`, and `HomeIcon.jsx` in that folder.
+4. Add the game to the list in `src/games/index.js`.
+5. If the backend uses a different game key, add that key to the game's `apiKeys`
+   list in `game.js`.
+
+The shared screens use the game definition, so game-specific setup and result
+branches do not need to be added to them. Shared layouts belong in
+`src/components/shared/`; a single game's rules belong in its own folder.

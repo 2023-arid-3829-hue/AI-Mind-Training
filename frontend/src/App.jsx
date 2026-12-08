@@ -1,19 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import AppHeader from './components/AppHeader.jsx';
+import GameExperience from './components/shared/GameExperience.jsx';
 import HomePage from './pages/HomePage.jsx';
-import StroopGame from './games/StroopGame.jsx';
-import MemoryMatchGame from './games/MemoryMatchGame.jsx';
-import WordHuntGame from './games/WordHuntGame.jsx';
-import QuickMathGame from './games/QuickMathGame.jsx';
-import BallTrackerGame from './games/BallTrackerGame.jsx';
-
-const gamePages = {
-  stroop: StroopGame,
-  'memory-match': MemoryMatchGame,
-  'word-hunt': WordHuntGame,
-  'quick-math': QuickMathGame,
-  'ball-tracker': BallTrackerGame,
-};
+import { getGame } from './games/index.js';
 
 // Only these screens are valid after a game name in the URL.
 const validScreens = new Set(['setup', 'gameplay', 'results']);
@@ -35,14 +24,14 @@ function getGameRoute(pathname) {
 
   const gameName = pathParts[1];
   const screenName = pathParts[2] || 'setup';
-  const GamePage = gamePages[gameName];
+  const game = getGame(gameName);
   const isKnownScreen = validScreens.has(screenName);
 
-  if (!GamePage || !isKnownScreen) {
+  if (!game || !isKnownScreen) {
     return null;
   }
 
-  return { GamePage, screenName };
+  return { game, screenName };
 }
 
 export default function App() {
@@ -64,7 +53,7 @@ export default function App() {
   }, [isHome]);
 
   const gameRoute = getGameRoute(pathname);
-  const GamePage = gameRoute?.GamePage;
+  const game = gameRoute?.game;
   const screen = gameRoute?.screenName;
   const isPlaying = screen === 'gameplay';
 
@@ -76,8 +65,8 @@ export default function App() {
 
       {isHome ? (
         <HomePage onNavigate={navigate} />
-      ) : GamePage ? (
-        <GamePage screen={screen} onNavigate={navigate} />
+      ) : game ? (
+        <GameExperience key={game.id} game={game} screen={screen} onNavigate={navigate} />
       ) : (
         <main className="route-empty">
           <h1>Page not found</h1>

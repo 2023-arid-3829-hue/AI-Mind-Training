@@ -1,13 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { shuffle } from '../../lib/gameStorage.js';
 
-const COLOR_CODES = {
-  BLUE: '#28d7ff',
-  RED: '#ff4f86',
-  GREEN: '#19cd5b',
-  YELLOW: '#ffb500',
-};
-
 const EASY_OPERATORS = ['+', '−'];
 const HARD_OPERATORS = ['+', '−', '×', '÷'];
 const WRONG_ANSWER_OFFSETS = [-20, -10, -5, -2, 2, 5, 10, 20];
@@ -16,21 +9,6 @@ const SMALL_ANSWER_OFFSETS = [-3, -2, -1, 1, 2, 3, 4, 5];
 function chooseRandom(items) {
   const randomIndex = Math.floor(Math.random() * items.length);
   return items[randomIndex];
-}
-
-function createStroopQuestion(difficulty) {
-  const colorNames = Object.keys(COLOR_CODES);
-  const optionCount = difficulty === 'hard' ? 4 : 3;
-  const options = colorNames.slice(0, optionCount);
-  const prompt = chooseRandom(options);
-  const possibleInkColors = options.filter(color => color !== prompt);
-
-  return {
-    // Keep the word and ink color different so every question is a real challenge.
-    prompt,
-    answer: chooseRandom(possibleInkColors),
-    options,
-  };
 }
 
 function createMathQuestion(difficulty) {
@@ -211,46 +189,8 @@ function createMathOptions(correctAnswer) {
   return shuffle([...options]);
 }
 
-function createQuestion(game, difficulty) {
-  if (game === 'stroop') {
-    return createStroopQuestion(difficulty);
-  }
-
-  return createMathQuestion(difficulty);
-}
-
-function getFeedback(game, correct, answer) {
-  if (correct) {
-    return game === 'stroop' ? 'Great focus!' : 'Correct!';
-  }
-
-  if (game === 'stroop') {
-    return `The ink color was ${answer}`;
-  }
-
-  return `Not quite. Correct answer: ${answer}`;
-}
-
-function getOptionClass(game, option, selected, answer, index) {
-  const classes = ['answer'];
-
-  if (game === 'stroop') {
-    classes.push(String(option).toLowerCase());
-  }
-
-  if (selected !== null && option === answer) {
-    classes.push('correct');
-  }
-
-  if (selected === index && option !== answer) {
-    classes.push('wrong');
-  }
-
-  return classes.join(' ');
-}
-
-export default function QuestionBoard({ game, config, onAnswer, onFinish }) {
-  const [question, setQuestion] = useState(() => createQuestion(game, config.difficulty));
+export default function QuickMathBoard({ config, onAnswer }) {
+  const [question, setQuestion] = useState(() => createMathQuestion(config.difficulty));
   const [selected, setSelected] = useState(null);
   const [feedback, setFeedback] = useState(null);
   const questionStarted = useRef(performance.now());
@@ -265,12 +205,14 @@ export default function QuestionBoard({ game, config, onAnswer, onFinish }) {
 
     setFeedback({
       correct,
-      text: getFeedback(game, correct, question.answer),
+      text: correct
+        ? 'Correct!'
+        : `Not quite. Correct answer: ${question.answer}`,
     });
 
     // The shared game screen updates score and streak, then returns the attempt count.
     const reactionTime = (performance.now() - questionStarted.current) / 1000;
-    const result = onAnswer({
+    onAnswer({
       correct,
       reaction: reactionTime,
       combo: true,
@@ -278,32 +220,18 @@ export default function QuestionBoard({ game, config, onAnswer, onFinish }) {
     });
 
     timeout.current = window.setTimeout(() => {
-      const isLastClassicStroopQuestion =
-        game === 'stroop' &&
-        config.mode === 'classic' &&
-        result.attempts >= 20;
-
-      if (isLastClassicStroopQuestion) {
-        onFinish();
-        return;
-      }
-
-      setQuestion(createQuestion(game, config.difficulty));
+      setQuestion(createMathQuestion(config.difficulty));
       setSelected(null);
       setFeedback(null);
       questionStarted.current = performance.now();
-    }, game === 'stroop' ? 1600 : 650);
+    }, 650);
   }
-
-  const isStroop = game === 'stroop';
 
   return (
     <>
       <div className="question">
-        <p>{isStroop ? '✦ CLICK THE INK COLOR' : 'QUICK MATH · SOLVE THE EQUATION'}</p>
-        <h2 style={isStroop ? { color: COLOR_CODES[question.answer] } : undefined}>
-          {question.prompt}
-        </h2>
+        <p>QUICK MATH · SOLVE THE EQUATION</p>
+        <h2>{question.prompt}</h2>
         <div
           className={`feedback ${feedback ? (feedback.correct ? 'success show' : 'error show') : ''}`}
           role="status"
@@ -314,13 +242,9 @@ export default function QuestionBoard({ game, config, onAnswer, onFinish }) {
       </div>
       <div className="answers">
         {question.options.map((option, index) => {
-          const className = getOptionClass(
-            game,
-            option,
-            selected,
-            question.answer,
-            index,
-          );
+          let className = 'answer';
+          if (selected !== null && option === question.answer) className += ' correct';
+          if (selected === index && option !== question.answer) className += ' wrong';
 
           return (
             <button

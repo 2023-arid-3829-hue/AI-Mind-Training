@@ -1,97 +1,29 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { GAME_DATA } from "../data/gameData.js";
 import {
   bestScoreKey,
   formatClock,
   readStorage,
   writeStorage,
-} from "../lib/gameStorage.js";
-import QuestionBoard from "./boards/QuestionBoard.jsx";
-import MemoryMatchBoard from "./boards/MemoryMatchBoard.jsx";
-import WordHuntBoard from "./boards/WordHuntBoard.jsx";
-import BallTrackerBoard from "./boards/BallTrackerBoard.jsx";
+} from '../../lib/gameStorage.js';
 
-function initialStats(game, config) {
-  // Shared score fields let every board report results in the same format.
-  let totalQuestions = 20;
-
-  if (game === 'memory-match') {
-    totalQuestions = config.difficulty === 'hard' ? 18 : 8;
-  } else if (game === 'word-hunt') {
-    totalQuestions = 8;
-  } else if (game === 'ball-tracker') {
-    totalQuestions = 10;
-  }
-
+function createInitialStats(total) {
   return {
     score: 0,
     correct: 0,
     attempts: 0,
     streak: 0,
     maxStreak: 0,
-    total: totalQuestions,
+    total,
     round: 1,
     reactions: 0,
   };
 }
 
-function timeLimit(game, config) {
-  if (game === 'memory-match') {
-    return config.difficulty === 'hard' ? 180 : 90;
-  }
-
-  if (game === 'word-hunt') {
-    return config.difficulty === 'hard' ? 180 : 120;
-  }
-
-  return 60;
-}
-
-function getSecondStat(game, stats) {
-  if (game === 'memory-match') {
-    return { label: 'MATCHED PAIRS', value: `${stats.correct}/${stats.total}` };
-  }
-
-  if (game === 'word-hunt') {
-    return { label: 'WORDS FOUND', value: `${stats.correct}/${stats.total}` };
-  }
-
-  if (game === 'ball-tracker') {
-    return { label: 'ROUND', value: `${stats.round}/${stats.total}` };
-  }
-
-  return { label: 'STREAK', value: `⚡ ${stats.streak}` };
-}
-
-function getThirdStat(game, stats, timed, limit, elapsed) {
-  if (game === 'memory-match') {
-    return { label: 'ATTEMPTS', value: stats.attempts };
-  }
-
-  if (timed) {
-    const secondsLeft = Math.max(0, Math.ceil(limit - elapsed));
-    return { label: 'TIME LEFT', value: formatClock(secondsLeft) };
-  }
-
-  return {
-    label: 'QUESTION',
-    value: `${Math.min(stats.attempts + 1, 20)}/20`,
-  };
-}
-
-function getBoardType(game) {
-  if (game === 'stroop' || game === 'quick-math') return 'questions';
-  if (game === 'memory-match') return 'memory';
-  if (game === 'word-hunt') return 'words';
-  if (game === 'ball-tracker') return 'ball';
-  return null;
-}
-
 export default function GamePlayScreen({ game, config, onFinish }) {
-  const meta = GAME_DATA[game];
   const timed = config.mode === 'timed';
-  const limit = timeLimit(game, config);
-  const statsRef = useRef(initialStats(game, config));
+  const total = game.getTotal(config);
+  const limit = game.getTimeLimit(config);
+  const statsRef = useRef(createInitialStats(total));
   const [stats, setStats] = useState(statsRef.current);
   const startedAt = useRef(performance.now());
   const pausedAt = useRef(null);
@@ -120,18 +52,16 @@ export default function GamePlayScreen({ game, config, onFinish }) {
     const current = statsRef.current;
     const seconds = readElapsed();
     const previous = Number(readStorage(bestScoreKey(game, config), 0)) || 0;
-    const reaction = current.attempts
-      ? current.reactions / current.attempts
-      : 0;
-    // Word Hunt only records words the player finds, so compare against all targets.
-    const totalAnswers = game === 'word-hunt' ? current.total : current.attempts;
-    const accuracy = totalAnswers
-      ? Math.round((current.correct / totalAnswers) * 100)
+    const accuracyCount = game.getAccuracyTotal
+      ? game.getAccuracyTotal(current)
+      : current.attempts;
+    const accuracy = accuracyCount
+      ? Math.round((current.correct / accuracyCount) * 100)
       : 0;
     const result = {
       ...current,
       seconds,
-      reaction,
+      reaction: current.attempts ? current.reactions / current.attempts : 0,
       accuracy,
       previous,
       best: Math.max(previous, current.score),
@@ -139,7 +69,7 @@ export default function GamePlayScreen({ game, config, onFinish }) {
       config,
     };
     writeStorage(bestScoreKey(game, config), result.best);
-    writeStorage(`${game}:result`, result);
+    writeStorage(`${game.id}:result`, result);
     onFinish();
   }, [config, game, onFinish, readElapsed]);
   const recordAnswer = useCallback(
@@ -222,69 +152,20 @@ export default function GamePlayScreen({ game, config, onFinish }) {
     }
   }, []);
 
-  const secondStat = getSecondStat(game, stats);
-  const thirdStat = getThirdStat(game, stats, timed, limit, elapsed);
-  const boardType = getBoardType(game);
-  const showThirdStat = game !== 'word-hunt' && game !== 'ball-tracker';
-  const hasCombo = game === 'stroop' || game === 'quick-math';
+  const secondStat = game.getSecondStat(stats, total);
+  const thirdStat = game.showThirdStat
+    ? game.getThirdStat({ stats, timed, limit, elapsed })
+    : null;
+  const Board = game.Board;
   const progress = Math.min(
     100,
-    (100 * stats.correct) / Math.max(1, stats.total),
+    (100 * stats.correct) / Math.max(1, total),
   );
-
-  function renderBoard() {
-    if (boardType === 'questions') {
-      return (
-        <QuestionBoard
-          game={game}
-          config={config}
-          onAnswer={recordAnswer}
-          onFinish={finishGame}
-        />
-      );
-    }
-
-    if (boardType === 'memory') {
-      return (
-        <MemoryMatchBoard
-          config={config}
-          onAnswer={recordAnswer}
-          onAddPoints={addPoints}
-          onFinish={finishGame}
-        />
-      );
-    }
-
-    if (boardType === 'words') {
-      return (
-        <WordHuntBoard
-          config={config}
-          paused={paused}
-          onAnswer={recordAnswer}
-          onFinish={finishGame}
-        />
-      );
-    }
-
-    if (boardType === 'ball') {
-      return (
-        <BallTrackerBoard
-          config={config}
-          round={stats.round}
-          onAnswer={recordAnswer}
-          onNextRound={setRound}
-          onFinish={finishGame}
-        />
-      );
-    }
-
-    return <p>This game board is not available.</p>;
-  }
 
   return (
     <main className="layout play-layout">
       <aside>
-        <h1>{meta.title}</h1>
+        <h1>{game.title}</h1>
         <div className="stats">
           <div>
             <small>SCORE</small>
@@ -294,7 +175,7 @@ export default function GamePlayScreen({ game, config, onFinish }) {
             <small>{secondStat.label}</small>
             <b>{secondStat.value}</b>
           </div>
-          {showThirdStat && (
+          {thirdStat && (
             <div>
               <small>{thirdStat.label}</small>
               <b>{thirdStat.value}</b>
@@ -308,20 +189,20 @@ export default function GamePlayScreen({ game, config, onFinish }) {
           <span>● {config.mode} mode</span>
           <span>{config.difficulty}</span>
         </div>
-        {hasCombo && (
+        {game.hasCombo && (
           <div className="combo-bar">
             {stats.streak >= 5
               ? "×2 COMBO ACTIVE · 5+ CORRECT IN A ROW"
               : "×1 COMBO · BUILD A STREAK OF 5"}
           </div>
         )}
-        <p className="instructions">{meta.playInstructions}</p>
+        <p className="instructions">{game.playInstructions}</p>
         {timed && (
           <p className="footnote">
             Time left: {formatClock(Math.max(0, Math.ceil(limit - elapsed)))}
           </p>
         )}
-        {game === "word-hunt" && (
+        {game.canPause && (
           <button className="button quiet" type="button" onClick={togglePause}>
             {paused ? "▶ Resume" : "Ⅱ Pause"}
           </button>
@@ -332,7 +213,15 @@ export default function GamePlayScreen({ game, config, onFinish }) {
         aria-label="Game board"
         className={paused ? "paused" : ""}
       >
-        {renderBoard()}
+        <Board
+          config={config}
+          paused={paused}
+          round={stats.round}
+          onAnswer={recordAnswer}
+          onAddPoints={addPoints}
+          onNextRound={setRound}
+          onFinish={finishGame}
+        />
       </section>
     </main>
   );

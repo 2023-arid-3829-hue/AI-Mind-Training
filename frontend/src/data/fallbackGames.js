@@ -1,54 +1,18 @@
-// These records match the fields used by the backend game seed data.
-// The home page uses them only when the backend is unavailable or has no games.
-export const FALLBACK_GAMES = [
-  {
-    title: 'Stroop Challenge',
-    description: 'Ignore the word. Tap the ink color as fast as you can.',
-    category: 'Pattern Recognition',
-    categoryLabel: 'FOCUS + SPEED',
-    mode: 'Classic',
-    difficulty: 'Hard',
-    bestScore: 380,
-    iconKey: 'stroop',
-  },
-  {
-    title: 'Memory Match',
-    description: 'Reveal cards and remember every pair.',
-    category: 'Memory Matching',
-    categoryLabel: 'RECALL + FOCUS',
-    mode: 'Classic',
-    difficulty: 'Easy',
-    bestScore: 320,
-    iconKey: 'memory',
-  },
-  {
-    title: 'Word Hunt',
-    description: 'Find hidden words in a letter grid.',
-    category: 'Brain Training',
-    categoryLabel: 'FOCUS + RECALL',
-    mode: 'Classic',
-    difficulty: 'Easy',
-    bestScore: 500,
-    iconKey: 'word-hunt',
-  },
-  {
-    title: 'Quick Math',
-    description: 'Solve the calculation fast and tap the right answer.',
-    category: 'Logic Puzzle',
-    categoryLabel: 'NUMBERS + SPEED',
-    mode: 'Timed',
-    difficulty: 'Easy',
-    bestScore: 220,
-    iconKey: 'quick-math',
-  },
-  {
-    title: 'Ball Tracker',
-    description: 'Follow the cup, find the hidden ball, and track carefully.',
-    category: 'Pattern Recognition',
-    categoryLabel: 'TRACKING + FOCUS',
-    mode: 'Classic',
-    difficulty: 'Easy',
-    bestScore: 70,
-    iconKey: 'ball-tracker',
-  },
-];
+import { GAMES } from '../games/index.js';
+
+// Build the offline catalog from the game information stored in each game folder.
+export const FALLBACK_GAMES = Object.values(GAMES).map(game => {
+  const defaultMode = game.settings.find(setting => setting.key === 'mode');
+  const defaultDifficulty = game.settings.find(setting => setting.key === 'difficulty');
+
+  return {
+    title: game.title,
+    description: game.cardDescription,
+    category: game.category,
+    categoryLabel: game.category,
+    mode: defaultMode.options.find(option => option.value === defaultMode.defaultValue).title,
+    difficulty: defaultDifficulty.options.find(option => option.value === defaultDifficulty.defaultValue).title,
+    bestScore: game.fallbackBestScore,
+    iconKey: game.id,
+  };
+});

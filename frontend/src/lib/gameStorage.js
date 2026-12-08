@@ -40,44 +40,23 @@ export function formatClock(seconds) {
   return `${minuteText}:${secondText}`;
 }
 
-export function makeConfig(game, meta) {
-  const defaults = {
-    mode: meta.defaultMode,
-    difficulty: meta.defaultDifficulty,
-    theme: meta.defaultTheme ?? 'animals',
-  };
-  // Accept only known settings so old or edited storage cannot break a game.
-  const saved = readStorage(`${game}:config`, {});
-  const savedModeIsValid = ['classic', 'timed'].includes(saved.mode);
-  const savedDifficultyIsValid = ['easy', 'hard'].includes(saved.difficulty);
-  const savedThemeIsValid = ['animals', 'fruit', 'shapes'].includes(saved.theme);
+export function makeConfig(game) {
+  const saved = readStorage(`${game.id}:config`, {});
+  const config = {};
 
-  const config = {
-    mode: savedModeIsValid ? saved.mode : defaults.mode,
-    difficulty: savedDifficultyIsValid
-      ? saved.difficulty
-      : defaults.difficulty,
-    theme: savedThemeIsValid ? saved.theme : defaults.theme,
-  };
-
-  // These games have a single mode, so the setup screen cannot change it.
-  if (game === 'quick-math') {
-    config.mode = 'timed';
-  }
-
-  if (game === 'ball-tracker') {
-    config.mode = 'classic';
+  // The game folder lists its own settings and valid options.
+  for (const setting of game.settings) {
+    const savedValue = saved[setting.key];
+    const isValid = setting.options.some(option => option.value === savedValue);
+    config[setting.key] = isValid ? savedValue : setting.defaultValue;
   }
 
   return config;
 }
 
 export function bestScoreKey(game, config) {
-  let theme = '';
+  const hasThemeSetting = game.settings.some(setting => setting.key === 'theme');
+  const theme = hasThemeSetting ? config.theme : '';
 
-  if (game === 'memory-match') {
-    theme = config.theme;
-  }
-
-  return `${game}:best:${config.mode}:${config.difficulty}:${theme}`;
+  return `${game.id}:best:${config.mode}:${config.difficulty}:${theme}`;
 }
