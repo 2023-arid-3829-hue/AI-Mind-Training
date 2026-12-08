@@ -1,17 +1,32 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { shuffle } from '../../lib/gameStorage.js';
 
-const WORDS = ['CAT', 'DOG', 'SUN', 'MAP', 'BEE', 'FOX', 'OWL', 'ANT'];
+const WORD_BANK = [
+  'CAT', 'DOG', 'SUN', 'MAP', 'BEE', 'FOX', 'OWL', 'ANT',
+  'CUP', 'PEN', 'BUS', 'CAR', 'HAT', 'BAG', 'BOX', 'KEY',
+  'FISH', 'BIRD', 'MOON', 'STAR', 'TREE', 'BOOK', 'CAKE', 'MILK',
+  'TIGER', 'ZEBRA', 'HORSE', 'MOUSE', 'PLANT', 'CLOUD', 'RIVER', 'SMILE',
+  'BREAD', 'JUICE', 'LEMON', 'PEACH', 'GRAPE', 'SNAKE', 'SHEEP', 'TRAIN',
+];
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const WORDS_PER_PUZZLE = 8;
 
-function makeGrid(size) {
-  if (size === 6) return 'CATDOGSMAPBOUFOXEWNANTELRHQZVKJUPXSI'.split('');
+function chooseWords(size) {
+  const longestWord = size === 6 ? 4 : 6;
+  const wordsForThisSize = WORD_BANK.filter(word => word.length <= longestWord);
 
+  return shuffle(wordsForThisSize).slice(0, WORDS_PER_PUZZLE);
+}
+
+function makeGrid(size, words) {
   const cells = Array(size * size).fill('');
-  // Hard mode allows diagonal words; easy mode uses the fixed 6x6 grid above.
-  const directions = [[0, 1], [1, 0], [1, 1]];
+  const directions = size === 6
+    ? [[0, 1], [1, 0]]
+    : [[0, 1], [1, 0], [1, 1]];
+  const wordsToPlace = shuffle(words);
 
-  for (const word of WORDS) {
+  // Shuffle the word order too, so overlapping positions vary between puzzles.
+  for (const word of wordsToPlace) {
     placeWordInGrid(cells, word, size, directions);
   }
 
@@ -110,7 +125,8 @@ function createCellPath(start, end, size) {
 
 export default function WordHuntBoard({ config, paused, onAnswer, onFinish }) {
   const size = config.difficulty === 'hard' ? 8 : 6;
-  const cells = useMemo(() => makeGrid(size), [size]);
+  const words = useMemo(() => chooseWords(size), [size]);
+  const cells = useMemo(() => makeGrid(size, words), [size, words]);
   const [found, setFound] = useState(() => new Set());
   const [foundCells, setFoundCells] = useState({});
   const [selection, setSelection] = useState([]);
@@ -141,7 +157,7 @@ export default function WordHuntBoard({ config, paused, onAnswer, onFinish }) {
     const path = pathRef.current;
     const value = path.map(index => cells[index]).join('');
     const reversed = [...value].reverse().join('');
-    const match = WORDS.find(word => word === value || word === reversed);
+    const match = words.find(word => word === value || word === reversed);
     if (match && !found.has(match)) {
       const nextFound = new Set(found).add(match);
       const tone = (nextFound.size - 1) % 4;
@@ -153,7 +169,7 @@ export default function WordHuntBoard({ config, paused, onAnswer, onFinish }) {
       });
       setStatus(`${match} found`);
       onAnswer({ correct: true, points: 100 });
-      if (nextFound.size === WORDS.length) {
+      if (nextFound.size === words.length) {
         finishTimer.current = window.setTimeout(onFinish, 400);
       }
     }
@@ -216,11 +232,11 @@ export default function WordHuntBoard({ config, paused, onAnswer, onFinish }) {
     <div className="puzzle word-board">
       <div className="board-heading">
         <b>Find these words</b>
-        <span>{WORDS.length - found.size} TO GO</span>
+      <span>{words.length - found.size} TO GO</span>
       </div>
 
       <div className="targets">
-        {WORDS.map(word => (
+        {words.map(word => (
           <span
             key={word}
             className={found.has(word) ? 'done' : ''}
