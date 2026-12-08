@@ -19,6 +19,8 @@ npm install
 6. Replace `MONGODB_URI` with the Atlas connection string.
 7. Replace `JWT_SECRET` with a long random value.
 
+In Atlas, add the public IP address of the computer running this backend under **Security → Network Access → IP Access List**. Atlas will reject connections from addresses that are not on this list. Use the Atlas database user's username and password in `MONGODB_URI`; URL-encode reserved characters in either value.
+
 ## 3. Run
 
 ```powershell
@@ -30,6 +32,8 @@ Or:
 ```powershell
 npm start
 ```
+
+The API starts only after MongoDB connects. If MongoDB is unreachable, startup exits with an error instead of reporting that the API is running. Check that the Atlas cluster is active, the current public IP is allowed, and the database username/password are correct. Avoid allowing `0.0.0.0/0` for routine development; add only trusted IP addresses.
 
 ## API Endpoints
 

@@ -1,10 +1,33 @@
 import React, { useEffect, useState } from 'react';
 
-const wait = milliseconds => new Promise(resolve => window.setTimeout(resolve, milliseconds));
+function wait(milliseconds) {
+  return new Promise(resolve => window.setTimeout(resolve, milliseconds));
+}
+
+function createCupIds(count) {
+  return Array.from({ length: count }, (_, index) => index);
+}
+
+function getPhaseTitle(phase) {
+  if (phase === 'watch') return 'Watch the ball';
+  if (phase === 'shuffle') return 'Follow the shuffle';
+  if (phase === 'ready') return 'Where is the ball?';
+  return 'Round complete';
+}
+
+function getCupClassName(phase, cupId, winningCup) {
+  const isRevealed = phase === 'watch' || phase === 'answered';
+
+  if (isRevealed && cupId === winningCup) {
+    return 'cup-button lift';
+  }
+
+  return 'cup-button';
+}
 
 export default function BallTrackerBoard({ config, round, onAnswer, onNextRound, onFinish }) {
   const count = config.difficulty === 'hard' ? 4 : 3;
-  const ids = Array.from({ length: count }, (_, index) => index);
+  const ids = createCupIds(count);
   const [order, setOrder] = useState(ids);
   const [winning, setWinning] = useState(null);
   const [phase, setPhase] = useState('watch');
@@ -14,8 +37,9 @@ export default function BallTrackerBoard({ config, round, onAnswer, onNextRound,
   const [showBall, setShowBall] = useState(true);
 
   useEffect(() => {
+    // Each round: reveal the ball, hide it, shuffle cups, then let the player choose.
     let active = true;
-    const runShuffle = async () => {
+    async function runShuffle() {
       const hiddenCup = Math.floor(Math.random() * count);
       let nextOrder = [...ids];
       setWinning(hiddenCup);
@@ -35,50 +59,107 @@ export default function BallTrackerBoard({ config, round, onAnswer, onNextRound,
       for (let index = 0; index < swaps; index += 1) {
         const first = Math.floor(Math.random() * count);
         const second = (first + 1 + Math.floor(Math.random() * (count - 1))) % count;
+
+        // Swap the cups' screen positions while keeping each cup's identity.
         [nextOrder[first], nextOrder[second]] = [nextOrder[second], nextOrder[first]];
         setOrder([...nextOrder]);
         await wait(count === 4 ? 420 : 700);
         if (!active) return;
       }
+
       if (!active) return;
       setPhase('ready');
       setHint('Shuffle stopped. Pick the cup hiding the ball.');
-    };
+    }
+
     runShuffle();
-    return () => { active = false; };
+    return () => {
+      // Stop this round from updating the screen after the player leaves it.
+      active = false;
+    };
   }, [count, round]);
 
-  const choose = id => {
+  function chooseCup(cupId) {
     if (phase !== 'ready' || winning === null) return;
-    const correct = id === winning;
-    setSelected(id);
+
+    const correct = cupId === winning;
+    setSelected(cupId);
     setShowBall(true);
     setPhase('answered');
     setHint(`The ball was under cup ${order.indexOf(winning) + 1}`);
-    setFeedback(correct ? '✓ Correct! +10 points' : 'Not quite. Watch closely next round.');
+
+    if (correct) {
+      setFeedback('✓ Correct! +10 points');
+    } else {
+      setFeedback('Not quite. Watch closely next round.');
+    }
+
     onAnswer({ correct, points: 10 });
-  };
+  }
 
-  const next = () => {
+  function goToNextRound() {
     if (phase !== 'answered') return;
-    if (round >= 10) onFinish();
-    else onNextRound(round + 1);
-  };
+    if (round >= 10) {
+      onFinish();
+      return;
+    }
 
-  return <>
-    <div className="ball-stage">
-      <p>ROUND {round} OF 10</p>
-      <h2>{phase === 'watch' ? 'Watch the ball' : phase === 'shuffle' ? 'Follow the shuffle' : phase === 'ready' ? 'Where is the ball?' : 'Round complete'}</h2>
-      <div className="cup-track" style={{ '--cups': count }}>
-        {ids.map(id => <button key={id} className={`cup-button ${phase === 'watch' && winning === id ? 'lift' : ''} ${phase === 'answered' && winning === id ? 'lift' : ''}`} data-cup={id} type="button" disabled={phase !== 'ready'} aria-label={`Select cup ${order.indexOf(id) + 1}`} style={{ '--slot': order.indexOf(id), '--cups': count }} onClick={() => choose(id)}>
-          <span className="cup-shape" />
-          <span className="ball-dot" hidden={!(showBall && winning === id)} />
-          <b>{order.indexOf(id) + 1}</b>
-        </button>)}
+    onNextRound(round + 1);
+  }
+
+  const title = getPhaseTitle(phase);
+  const wasWrong = phase === 'answered' && selected !== winning;
+  const feedbackClass = wasWrong
+    ? 'ball-feedback wrong-feedback'
+    : 'ball-feedback';
+
+  return (
+    <>
+      <div className="ball-stage">
+        <p>ROUND {round} OF 10</p>
+        <h2>{title}</h2>
+
+        <div className="cup-track" style={{ '--cups': count }}>
+          {ids.map(cupId => {
+            const cupPosition = order.indexOf(cupId);
+            const cupNumber = cupPosition + 1;
+            const cupClassName = getCupClassName(phase, cupId, winning);
+            const ballIsVisible = showBall && winning === cupId;
+
+            return (
+              <button
+                key={cupId}
+                className={cupClassName}
+                data-cup={cupId}
+                type="button"
+                disabled={phase !== 'ready'}
+                aria-label={`Select cup ${cupNumber}`}
+                style={{ '--slot': cupPosition, '--cups': count }}
+                onClick={() => chooseCup(cupId)}
+              >
+                <span className="cup-shape" />
+                <span className="ball-dot" hidden={!ballIsVisible} />
+                <b>{cupNumber}</b>
+              </button>
+            );
+          })}
+        </div>
+
+        <p>{hint}</p>
       </div>
-      <p>{hint}</p>
-    </div>
-    <div className={`ball-feedback ${phase === 'answered' && selected !== winning ? 'wrong-feedback' : ''}`} role="status" aria-live="polite">{feedback}</div>
-    <button className="button primary" type="button" disabled={phase !== 'answered'} onClick={next}>{round >= 10 ? 'VIEW RESULTS →' : 'NEXT ROUND →'}</button>
-  </>;
+
+      <div className={feedbackClass} role="status" aria-live="polite">
+        {feedback}
+      </div>
+
+      <button
+        className="button primary"
+        type="button"
+        disabled={phase !== 'answered'}
+        onClick={goToNextRound}
+      >
+        {round >= 10 ? 'VIEW RESULTS →' : 'NEXT ROUND →'}
+      </button>
+    </>
+  );
 }

@@ -7,20 +7,20 @@ function ChoiceGroup({ label, name, options, value, onChange }) {
     <fieldset>
       <legend>{label}</legend>
       <div className="choices">
-        {options.map(([optionValue, heading, detail, icon]) => (
-          <label className="choice" key={optionValue}>
+        {options.map(option => (
+          <label className="choice" key={option.value}>
             <input
               type="radio"
               name={name}
-              value={optionValue}
-              checked={value === optionValue}
-              onChange={() => onChange(name, optionValue)}
+              value={option.value}
+              checked={value === option.value}
+              onChange={() => onChange(name, option.value)}
             />
             <span className="choice-icon" aria-hidden="true">
-              {icon}
+              {option.icon}
             </span>
-            <strong>{heading}</strong>
-            <small>{detail}</small>
+            <strong>{option.title}</strong>
+            <small>{option.description}</small>
           </label>
         ))}
       </div>
@@ -28,20 +28,26 @@ function ChoiceGroup({ label, name, options, value, onChange }) {
   );
 }
 
+function ComboNote() {
+  return (
+    <div className="note">
+      <b className="mini">×2</b>
+      <div>
+        <strong>Combo multiplier</strong>
+        <small>
+          5 correct in a row = ×2 points.
+          <br />A mistake resets your streak.
+        </small>
+      </div>
+    </div>
+  );
+}
+
 function GameIntro({ game, config, best }) {
-  if (game === "stroop")
+  if (game === 'stroop') {
     return (
       <>
-        <div className="note">
-          <b className="mini">×2</b>
-          <div>
-            <strong>Combo multiplier</strong>
-            <small>
-              5 correct in a row = ×2 points.
-              <br />A mistake resets your streak.
-            </small>
-          </div>
-        </div>
+        <ComboNote />
         <div className="demo">
           <small>THE WORD SAYS</small>
           <strong className="blue">RED</strong>
@@ -53,22 +59,15 @@ function GameIntro({ game, config, best }) {
             </small>
           </span>
         </div>
-        <BestNote game={game} config={config} best={best} />
+        <BestNote config={config} best={best} />
       </>
     );
-  if (game === "quick-math")
+  }
+
+  if (game === 'quick-math') {
     return (
       <>
-        <div className="note">
-          <b className="mini">×2</b>
-          <div>
-            <strong>Combo multiplier</strong>
-            <small>
-              5 correct in a row = ×2 points.
-              <br />A mistake resets your streak.
-            </small>
-          </div>
-        </div>
+        <ComboNote />
         <div className="demo">
           <small>GIVE YOUR BRAIN A WARM-UP</small>
           <strong>24 + 18</strong>
@@ -76,10 +75,12 @@ function GameIntro({ game, config, best }) {
             ✓ &nbsp;42<small>+20 points</small>
           </span>
         </div>
-        <BestNote game={game} config={config} best={best} />
+        <BestNote config={config} best={best} />
       </>
     );
-  if (game === "memory-match")
+  }
+
+  if (game === 'memory-match') {
     return (
       <>
         <div className="best-strip">
@@ -98,7 +99,9 @@ function GameIntro({ game, config, best }) {
         </div>
       </>
     );
-  if (game === "word-hunt")
+  }
+
+  if (game === 'word-hunt') {
     return (
       <div className="word-demo">
         <strong>
@@ -110,6 +113,8 @@ function GameIntro({ game, config, best }) {
         </div>
       </div>
     );
+  }
+
   return (
     <div className="demo ball-demo">
       <small>ONE BALL. KEEP IT IN SIGHT.</small>
@@ -124,7 +129,7 @@ function GameIntro({ game, config, best }) {
   );
 }
 
-function BestNote({ game, config, best }) {
+function BestNote({ config, best }) {
   return (
     <div className="note">
       <b className="star">★</b>
@@ -141,20 +146,31 @@ function BestNote({ game, config, best }) {
 export default function SetupScreen({ game, config, onConfigChange, onStart }) {
   const meta = GAME_DATA[game];
   const best = Number(readStorage(bestScoreKey(game, config), 0)) || 0;
+  // Shared difficulty names; gameData supplies the description for each game.
   const difficultyOptions = [
-    ["easy", "Easy", meta.easy, "▦"],
-    ["hard", "Hard", meta.hard, "⚡"],
+    {
+      value: 'easy',
+      title: 'Easy',
+      description: meta.easy,
+      icon: '▦',
+    },
+    {
+      value: 'hard',
+      title: 'Hard',
+      description: meta.hard,
+      icon: '⚡',
+    },
   ];
   return (
     <main className="layout setup">
       <section>
-        {game === "memory-match" && (
+        {game === 'memory-match' && (
           <span className="eyebrow">● MEMORY BOOST READY</span>
         )}
         <h1>{meta.title}</h1>
         <p className="subtitle">{meta.setupDescription}</p>
         <GameIntro game={game} config={config} best={best} />
-        {game !== "stroop" && (
+        {game !== 'stroop' && (
           <p className="footnote">Play anywhere · Fully offline</p>
         )}
       </section>
@@ -165,16 +181,31 @@ export default function SetupScreen({ game, config, onConfigChange, onStart }) {
           onStart();
         }}
       >
-        {game === "memory-match" && (
+        {game === 'memory-match' && (
           <ChoiceGroup
             label="Symbol theme"
             name="theme"
             value={config.theme}
             onChange={onConfigChange}
             options={[
-              ["animals", "Animals", "Friendly creatures", "🐯"],
-              ["fruit", "Fruit", "Colorful favorites", "🍓"],
-              ["shapes", "Shapes", "Classic forms", "◆"],
+              {
+                value: 'animals',
+                title: 'Animals',
+                description: 'Friendly creatures',
+                icon: '🐯',
+              },
+              {
+                value: 'fruit',
+                title: 'Fruit',
+                description: 'Colorful favorites',
+                icon: '🍓',
+              },
+              {
+                value: 'shapes',
+                title: 'Shapes',
+                description: 'Classic forms',
+                icon: '◆',
+              },
             ]}
           />
         )}

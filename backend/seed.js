@@ -2,6 +2,7 @@ require('dotenv').config();
 
 const mongoose = require('mongoose');
 const Game = require('./models/Game');
+const connectDB = require('./config/db');
 
 const sampleGames = [
   {
@@ -78,7 +79,7 @@ const sampleGames = [
 
 const seedDatabase = async () => {
   try {
-    await mongoose.connect(process.env.MONGODB_URI);
+    await connectDB();
 
     for (const game of sampleGames) {
       await Game.updateOne(
@@ -91,9 +92,10 @@ const seedDatabase = async () => {
     const games = await Game.find().sort({ displayOrder: 1 });
     console.log(`Seeded ${games.length} games successfully.`);
   } catch (error) {
-    console.error(`Seed failed: ${error.message}`);
+    console.error(`Seed failed: ${error.name}`);
+    process.exitCode = 1;
   } finally {
-    await mongoose.disconnect();
+    await mongoose.disconnect().catch(() => {});
   }
 };
 

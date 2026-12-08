@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { shuffle } from '../../lib/gameStorage.js';
 
 const WORDS = ['CAT', 'DOG', 'SUN', 'MAP', 'BEE', 'FOX', 'OWL', 'ANT'];
@@ -6,33 +6,106 @@ const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
 function makeGrid(size) {
   if (size === 6) return 'CATDOGSMAPBOUFOXEWNANTELRHQZVKJUPXSI'.split('');
+
   const cells = Array(size * size).fill('');
+  // Hard mode allows diagonal words; easy mode uses the fixed 6x6 grid above.
   const directions = [[0, 1], [1, 0], [1, 1]];
+
   for (const word of WORDS) {
-    let placed = false;
-    for (let attempt = 0; attempt < 1000 && !placed; attempt += 1) {
-      const [dy, dx] = directions[Math.floor(Math.random() * directions.length)];
-      const row = Math.floor(Math.random() * size);
-      const column = Math.floor(Math.random() * size);
-      const positions = [...word].map((_, offset) => [row + dy * offset, column + dx * offset]);
-      const fits = positions.every(([y, x], offset) => y < size && x < size && (!cells[y * size + x] || cells[y * size + x] === word[offset]));
-      if (fits) {
-        positions.forEach(([y, x], offset) => { cells[y * size + x] = word[offset]; });
-        placed = true;
-      }
+    placeWordInGrid(cells, word, size, directions);
+  }
+
+  return cells.map(letter => letter || chooseRandomLetter());
+}
+
+function placeWordInGrid(cells, word, size, directions) {
+  let placed = false;
+  let attempts = 0;
+
+  // Try random positions until the word fits or we have tried 1,000 times.
+  while (!placed && attempts < 1000) {
+    attempts += 1;
+    const direction = directions[Math.floor(Math.random() * directions.length)];
+    const row = Math.floor(Math.random() * size);
+    const column = Math.floor(Math.random() * size);
+    const positions = getWordPositions(word, row, column, direction);
+
+    if (positionsFit(cells, positions, size)) {
+      putWordInGrid(cells, positions, size);
+      placed = true;
     }
   }
-  return cells.map(letter => letter || ALPHABET[Math.floor(Math.random() * ALPHABET.length)]);
+}
+
+function getWordPositions(word, startRow, startColumn, direction) {
+  const [rowStep, columnStep] = direction;
+
+  return [...word].map((letter, letterIndex) => ({
+    letter,
+    row: startRow + rowStep * letterIndex,
+    column: startColumn + columnStep * letterIndex,
+  }));
+}
+
+function positionsFit(cells, positions, size) {
+  return positions.every(({ letter, row, column }) => {
+    const insideGrid = row < size && column < size;
+    if (!insideGrid) return false;
+
+    const currentLetter = cells[row * size + column];
+    return currentLetter === '' || currentLetter === letter;
+  });
+}
+
+function putWordInGrid(cells, positions, size) {
+  positions.forEach(({ letter, row, column }) => {
+    cells[row * size + column] = letter;
+  });
+}
+
+function chooseRandomLetter() {
+  const index = Math.floor(Math.random() * ALPHABET.length);
+  return ALPHABET[index];
 }
 
 function getPath(first, last, size) {
-  const row = Math.floor(first / size);
-  const column = first % size;
-  const dy = Math.floor(last / size) - row;
-  const dx = (last % size) - column;
-  if (dx && dy && (size === 6 || Math.abs(dx) !== Math.abs(dy))) return [];
-  const steps = Math.max(Math.abs(dx), Math.abs(dy));
-  return Array.from({ length: steps + 1 }, (_, offset) => (row + Math.sign(dy) * offset) * size + column + Math.sign(dx) * offset);
+  // A valid selection must be one straight horizontal, vertical, or diagonal line.
+  const start = getCellPosition(first, size);
+  const end = getCellPosition(last, size);
+  const rowDistance = end.row - start.row;
+  const columnDistance = end.column - start.column;
+  const isDiagonal = rowDistance !== 0 && columnDistance !== 0;
+  const isStraightDiagonal = Math.abs(rowDistance) === Math.abs(columnDistance);
+
+  if (isDiagonal && (size === 6 || !isStraightDiagonal)) {
+    return [];
+  }
+
+  return createCellPath(start, end, size);
+}
+
+function getCellPosition(index, size) {
+  return {
+    row: Math.floor(index / size),
+    column: index % size,
+  };
+}
+
+function createCellPath(start, end, size) {
+  const rowDistance = end.row - start.row;
+  const columnDistance = end.column - start.column;
+  const stepCount = Math.max(Math.abs(rowDistance), Math.abs(columnDistance));
+  const rowDirection = Math.sign(rowDistance);
+  const columnDirection = Math.sign(columnDistance);
+  const path = [];
+
+  for (let step = 0; step <= stepCount; step += 1) {
+    const row = start.row + rowDirection * step;
+    const column = start.column + columnDirection * step;
+    path.push(row * size + column);
+  }
+
+  return path;
 }
 
 export default function WordHuntBoard({ config, paused, onAnswer, onFinish }) {
@@ -47,7 +120,9 @@ export default function WordHuntBoard({ config, paused, onAnswer, onFinish }) {
   const drag = useRef(false);
   const keyboardStart = useRef(null);
   const finishTimer = useRef(null);
-  React.useEffect(() => () => window.clearTimeout(finishTimer.current), []);
+  useEffect(() => {
+    return () => window.clearTimeout(finishTimer.current);
+  }, []);
 
   const preview = (first, last) => {
     const path = getPath(first, last, size);
@@ -62,6 +137,7 @@ export default function WordHuntBoard({ config, paused, onAnswer, onFinish }) {
   };
 
   const commit = () => {
+    // Words can be selected forwards or backwards.
     const path = pathRef.current;
     const value = path.map(index => cells[index]).join('');
     const reversed = [...value].reverse().join('');
@@ -77,37 +153,52 @@ export default function WordHuntBoard({ config, paused, onAnswer, onFinish }) {
       });
       setStatus(`${match} found`);
       onAnswer({ correct: true, points: 100 });
-      if (nextFound.size === WORDS.length) finishTimer.current = window.setTimeout(onFinish, 400);
+      if (nextFound.size === WORDS.length) {
+        finishTimer.current = window.setTimeout(onFinish, 400);
+      }
     }
     clear();
   };
 
-  const onPointerDown = event => {
-    if (paused || !event.target.closest('.letter')) return;
-    const cell = event.target.closest('.letter');
+  function onPointerDown(event) {
+    const selectedCell = event.target.closest('.letter');
+    if (paused || !selectedCell) return;
+
     event.preventDefault();
     keyboardStart.current = null;
-    start.current = Number(cell.dataset.cell);
+    start.current = Number(selectedCell.dataset.cell);
     drag.current = true;
     event.currentTarget.setPointerCapture?.(event.pointerId);
     preview(start.current, start.current);
-  };
+  }
 
-  const onPointerMove = event => {
+  function onPointerMove(event) {
     if (!drag.current || start.current === null) return;
-    const cell = document.elementFromPoint(event.clientX, event.clientY)?.closest('.letter');
-    if (cell) preview(start.current, Number(cell.dataset.cell));
-  };
 
-  const onPointerUp = () => {
+    const hoveredCell = document
+      .elementFromPoint(event.clientX, event.clientY)
+      ?.closest('.letter');
+    if (!hoveredCell) return;
+
+    preview(start.current, Number(hoveredCell.dataset.cell));
+  }
+
+  function onPointerUp() {
     if (!drag.current) return;
     drag.current = false;
-    if (!paused) commit(); else clear();
-  };
+    if (paused) {
+      clear();
+      return;
+    }
 
-  const onKeyboardClick = event => {
-    if (event.detail !== 0 || paused || !event.target.closest('.letter')) return;
-    const index = Number(event.target.closest('.letter').dataset.cell);
+    commit();
+  }
+
+  function onKeyboardClick(event) {
+    const selectedCell = event.target.closest('.letter');
+    if (event.detail !== 0 || paused || !selectedCell) return;
+
+    const index = Number(selectedCell.dataset.cell);
     if (keyboardStart.current === null) {
       keyboardStart.current = index;
       start.current = index;
@@ -119,14 +210,72 @@ export default function WordHuntBoard({ config, paused, onAnswer, onFinish }) {
       commit();
       keyboardStart.current = null;
     }
-  };
+  }
 
-  return <div className="puzzle word-board">
-    <div className="board-heading"><b>Find these words</b><span>{WORDS.length - found.size} TO GO</span></div>
-    <div className="targets">{WORDS.map(word => <span key={word} className={found.has(word) ? 'done' : ''} data-word={word}>{word}</span>)}</div>
-    <div className="word-grid" style={{ '--cols': size }} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={() => { drag.current = false; clear(); }} onClick={onKeyboardClick}>
-      {cells.map((letter, index) => <button key={index} className={`letter ${selection.includes(index) ? 'selecting' : ''} ${foundCells[index] !== undefined ? `found found-${foundCells[index]}` : ''}`} type="button" data-cell={index} aria-label={`${letter}, row ${Math.floor(index / size) + 1}, column ${index % size + 1}`}>{letter}</button>)}
+  return (
+    <div className="puzzle word-board">
+      <div className="board-heading">
+        <b>Find these words</b>
+        <span>{WORDS.length - found.size} TO GO</span>
+      </div>
+
+      <div className="targets">
+        {WORDS.map(word => (
+          <span
+            key={word}
+            className={found.has(word) ? 'done' : ''}
+            data-word={word}
+          >
+            {word}
+          </span>
+        ))}
+      </div>
+
+      <div
+        className="word-grid"
+        style={{ '--cols': size }}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={() => {
+          drag.current = false;
+          clear();
+        }}
+        onClick={onKeyboardClick}
+      >
+        {cells.map((letter, index) => {
+          const isSelected = selection.includes(index);
+          const foundTone = foundCells[index];
+          const isFound = foundTone !== undefined;
+          const row = Math.floor(index / size) + 1;
+          const column = (index % size) + 1;
+          let cellClass = 'letter';
+
+          if (isSelected) {
+            cellClass += ' selecting';
+          }
+
+          if (isFound) {
+            cellClass += ` found found-${foundTone}`;
+          }
+
+          return (
+            <button
+              key={index}
+              className={cellClass}
+              type="button"
+              data-cell={index}
+              aria-label={`${letter}, row ${row}, column ${column}`}
+            >
+              {letter}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="sr-only" aria-live="polite">
+        {status}
+      </div>
     </div>
-    <div className="sr-only" aria-live="polite">{status}</div>
-  </div>;
+  );
 }

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { GAME_DATA } from '../data/gameData.js';
+import { FALLBACK_GAMES } from '../data/fallbackGames.js';
 import { fetchGames } from '../lib/api.js';
 
 const GAME_ROUTES = {
@@ -11,6 +12,12 @@ const GAME_ROUTES = {
   'ball-tracker': 'ball-tracker',
 };
 
+function getGameRoute(iconKey) {
+  const normalizedKey = String(iconKey || '').trim().toLowerCase();
+  return GAME_ROUTES[normalizedKey] || null;
+}
+
+// This small illustration is specific to the ball-tracking game card.
 function BallTrackerIcon() {
   return (
     <svg viewBox="0 0 88 88" focusable="false">
@@ -35,15 +42,55 @@ function BallTrackerIcon() {
 }
 
 function HomeIllustration({ game }) {
-  if (game === 'stroop') return <div className="color-tile"><strong>RED</strong><div className="color-dots"><i /><i /><i /><i /></div></div>;
-  if (game === 'memory-match') return <div className="tiles memory-tiles"><span>🐯</span><span>🦊</span><span>🐼</span><span>🐻</span></div>;
-  if (game === 'word-hunt') return <div className="word-art"><div className="letters"><span>C</span><span>A</span><span>T</span><span>D</span><span>O</span><span>G</span></div><div className="target">✓ CAT</div></div>;
-  if (game === 'quick-math') return <div className="tiles math-tiles"><span>+</span><span>−</span><span>×</span><span>÷</span></div>;
-  return <div className="home-cup"><BallTrackerIcon /></div>;
+  if (game === 'stroop') {
+    return (
+      <div className="color-tile">
+        <strong>RED</strong>
+        <div className="color-dots">
+          <i /><i /><i /><i />
+        </div>
+      </div>
+    );
+  }
+
+  if (game === 'memory-match') {
+    return (
+      <div className="tiles memory-tiles">
+        <span>🐯</span><span>🦊</span><span>🐼</span><span>🐻</span>
+      </div>
+    );
+  }
+
+  if (game === 'word-hunt') {
+    return (
+      <div className="word-art">
+        <div className="letters">
+          <span>C</span><span>A</span><span>T</span>
+          <span>D</span><span>O</span><span>G</span>
+        </div>
+        <div className="target">✓ CAT</div>
+      </div>
+    );
+  }
+
+  if (game === 'quick-math') {
+    return (
+      <div className="tiles math-tiles">
+        <span>+</span><span>−</span><span>×</span><span>÷</span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="home-cup">
+      <BallTrackerIcon />
+    </div>
+  );
 }
 
 function GameCard({ game, onNavigate }) {
-  const route = GAME_ROUTES[String(game.iconKey || '').trim().toLowerCase()];
+  // The API provides an icon key; use it to find this game's route and local display details.
+  const route = getGameRoute(game.iconKey);
   if (!route) return null;
 
   const meta = GAME_DATA[route];
@@ -52,20 +99,34 @@ function GameCard({ game, onNavigate }) {
   const mode = game.mode || meta.defaultMode;
   const difficulty = game.difficulty || meta.defaultDifficulty;
   const best = Number(game.bestScore) || 0;
+  const title = game.title || meta.title;
+  const modeAndDifficulty = `${String(mode).toUpperCase()} · ${String(difficulty).toUpperCase()}`;
+  const gameSetupPath = `/games/${route}/setup`;
 
   return (
     <article className={'card ' + meta.cardClass}>
       <div className="summary">
-        <div className="illustration" aria-hidden="true"><HomeIllustration game={route} /></div>
+        <div className="illustration" aria-hidden="true">
+          <HomeIllustration game={route} />
+        </div>
         <div className="copy">
           <span className="category">{category}</span>
-          <h3>{game.title || meta.title}</h3>
+          <h3>{title}</h3>
           <p className="description">{description}</p>
         </div>
       </div>
       <div className="card-footer">
-        <div className="details"><span>BEST {best}</span><span className="dot" /><span className="mode">{String(mode).toUpperCase()} · {String(difficulty).toUpperCase()}</span></div>
-        <button className="play" type="button" onClick={() => onNavigate('/games/' + route + '/setup')} aria-label={'Play ' + (game.title || meta.title)}>
+        <div className="details">
+          <span>BEST {best}</span>
+          <span className="dot" />
+          <span className="mode">{modeAndDifficulty}</span>
+        </div>
+        <button
+          className="play"
+          type="button"
+          onClick={() => onNavigate(gameSetupPath)}
+          aria-label={`Play ${title}`}
+        >
           PLAY <span aria-hidden="true">▹</span>
         </button>
       </div>
@@ -76,16 +137,26 @@ function GameCard({ game, onNavigate }) {
 export default function HomePage({ onNavigate }) {
   const [games, setGames] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
 
   const loadGames = useCallback(async (signal) => {
     setLoading(true);
-    setError('');
+
     try {
+      // Ignore catalog entries that do not have a playable page in this frontend.
       const records = await fetchGames(signal);
-      setGames(records.filter(game => GAME_ROUTES[String(game.iconKey || '').trim().toLowerCase()]));
+      const playableGames = records.filter(game => getGameRoute(game.iconKey));
+
+      if (playableGames.length === 0) {
+        // An empty database should still leave every game available to play.
+        setGames(FALLBACK_GAMES);
+      } else {
+        setGames(playableGames);
+      }
     } catch (loadError) {
-      if (loadError.name !== 'AbortError') setError(loadError.message || 'Games could not be loaded.');
+      if (loadError.name === 'AbortError') return;
+
+      // Keep backend details out of the player interface; load the local catalog.
+      setGames(FALLBACK_GAMES);
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
@@ -97,17 +168,30 @@ export default function HomePage({ onNavigate }) {
     return () => controller.abort();
   }, [loadGames]);
 
+  const hasNoGames = !loading && games.length === 0;
+  const hasGames = !loading && games.length > 0;
+
   return (
     <div className="home-page">
       <header className="header">
         <nav className="navigation" aria-label="Main navigation">
-          <a className="brand" href="/" onClick={event => { event.preventDefault(); onNavigate('/'); }} aria-label="Mind Pop home">
-            <span className="brand-mark" aria-hidden="true"><i /><i /><i /></span>
+          <a
+            className="brand"
+            href="/"
+            onClick={event => {
+              event.preventDefault();
+              onNavigate('/');
+            }}
+            aria-label="Mind Pop home"
+          >
+            <span className="brand-mark" aria-hidden="true">
+              <i /><i /><i />
+            </span>
             MIND·POP
           </a>
           <a className="nav-link" href="#games">All Games</a>
         </nav>
-        <div className="offline">Game catalog · Loaded from backend</div>
+        <div className="offline">Five brain games · Ready to play</div>
       </header>
 
       <main>
@@ -120,15 +204,13 @@ export default function HomePage({ onNavigate }) {
           </div>
           <div className="games" id="games" aria-live="polite">
             {loading && <p role="status">Loading games…</p>}
-            {!loading && error && (
-              <div role="alert">
-                <p>{error}</p>
-                <button className="play" type="button" onClick={() => loadGames()}>Retry</button>
-              </div>
-            )}
-            {!loading && !error && games.length === 0 && <p>No playable games are currently available.</p>}
-            {!loading && !error && games.map(game => (
-              <GameCard key={game._id || game.iconKey} game={game} onNavigate={onNavigate} />
+            {hasNoGames && <p>No playable games are currently available.</p>}
+            {hasGames && games.map(game => (
+              <GameCard
+                key={game._id || game.iconKey}
+                game={game}
+                onNavigate={onNavigate}
+              />
             ))}
           </div>
         </section>

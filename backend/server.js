@@ -2,6 +2,7 @@ require('dotenv').config();
 
 const express = require('express');
 const cors = require('cors');
+const mongoose = require('mongoose');
 const connectDB = require('./config/db');
 const errorHandler = require('./middleware/errorHandler');
 
@@ -16,10 +17,12 @@ app.use(cors());
 app.use(express.json());
 
 app.get('/api/health', (req, res) => {
-  res.json({
-    success: true,
+  const databaseIsConnected = mongoose.connection.readyState === 1;
+
+  res.status(databaseIsConnected ? 200 : 503).json({
+    success: databaseIsConnected,
     message: 'Brain Training API is running',
-    database: require('mongoose').connection.readyState === 1 ? 'connected' : 'disconnected'
+    database: databaseIsConnected ? 'connected' : 'disconnected',
   });
 });
 
@@ -36,8 +39,19 @@ app.use(errorHandler);
 
 const PORT = process.env.PORT || 5000;
 
-connectDB();
+async function startServer() {
+  try {
+    // Do not accept API requests until MongoDB is ready to serve them.
+    await connectDB();
 
-app.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT}`);
-});
+    app.listen(PORT, () => {
+      console.log(`Server running on http://localhost:${PORT}`);
+    });
+  } catch {
+    console.error('Backend did not start because MongoDB is unavailable.');
+    await mongoose.disconnect().catch(() => {});
+    process.exitCode = 1;
+  }
+}
+
+startServer();
