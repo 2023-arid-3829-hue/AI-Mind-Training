@@ -631,6 +631,20 @@ legend {
   font-size: clamp(2.25rem, 5vw, 3.5rem);
   line-height: 1;
 }
+.memory-animal-image {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  border-radius: 10px;
+  object-fit: cover;
+}
+.memory-shape-icon {
+  width: min(78%, 88px);
+  height: 68%;
+  flex: none;
+  overflow: visible;
+  filter: drop-shadow(0 4px 5px #20183d20);
+}
 .memory-card .face small {
   color: #77728a;
   font-size: 10px;
