@@ -159,7 +159,7 @@ function ShapeArtwork({ shape }) {
   );
 }
 
-function MemoryCard({ index, item, tone, isOpen, isMatched, theme, onChoose }) {
+function MemoryCard({ index, item, tone, isOpen, isMatched, isMismatch, theme, onChoose }) {
   let className = `memory-card tone-${tone}`;
 
   if (isOpen || isMatched) {
@@ -168,6 +168,9 @@ function MemoryCard({ index, item, tone, isOpen, isMatched, theme, onChoose }) {
 
   if (isMatched) {
     className += ' matched';
+  }
+  if (isMismatch) {
+    className += ' mismatch';
   }
 
   return (
@@ -179,24 +182,26 @@ function MemoryCard({ index, item, tone, isOpen, isMatched, theme, onChoose }) {
       disabled={isMatched}
       onClick={() => onChoose(index)}
     >
-      <span className="back" aria-hidden="true">
+      <span className="memory-card-inner">
+        <span className="back" aria-hidden="true">
         <span className="memory-back-mark">✦</span>
-        <small>FLIP</small>
-      </span>
-      <span className="face" aria-hidden="true">
-        {theme === 'animals' ? (
-          <img
-            className="memory-animal-image"
-            src={`/assets/games/memory-match/animals/${item.image}.jpg`}
-            alt=""
-            loading="lazy"
-          />
-        ) : theme === 'shapes' ? (
-          <ShapeArtwork shape={item} />
-        ) : (
-          <span className="face-icon">{item.icon}</span>
-        )}
-        {(theme === 'animals' || theme === 'shapes') && <small>{item.name}</small>}
+          <small>FLIP</small>
+        </span>
+        <span className="face" aria-hidden="true">
+          {theme === 'animals' ? (
+            <img
+              className="memory-animal-image"
+              src={`/assets/games/memory-match/animals/${item.image}.jpg`}
+              alt=""
+              loading="lazy"
+            />
+          ) : theme === 'shapes' ? (
+            <ShapeArtwork shape={item} />
+          ) : (
+            <span className="face-icon">{item.icon}</span>
+          )}
+          {(theme === 'animals' || theme === 'shapes') && <small>{item.name}</small>}
+        </span>
       </span>
     </button>
   );
@@ -212,6 +217,7 @@ export default function MemoryMatchBoard({ config, onAnswer, onAddPoints, onFini
   );
   const [open, setOpen] = useState([]);
   const [matched, setMatched] = useState(() => new Set());
+  const [mismatched, setMismatched] = useState([]);
   const [locked, setLocked] = useState(false);
   const [status, setStatus] = useState('Flip two cards to find a matching pair');
   const items = getThemeItems(config.theme);
@@ -237,6 +243,7 @@ export default function MemoryMatchBoard({ config, onAnswer, onAddPoints, onFini
       setStatus('Not a match — try to remember them');
     }
 
+    setMismatched(isMatch ? [] : nextOpen);
     onAnswer({ correct: isMatch, points: 80 });
 
     // Leave the cards visible briefly so the player can see the pair or mismatch.
@@ -249,6 +256,7 @@ export default function MemoryMatchBoard({ config, onAnswer, onAddPoints, onFini
 
       setMatched(nextMatched);
       setOpen([]);
+      setMismatched([]);
       setLocked(false);
 
       if (nextMatched.size === deck.length) {
@@ -282,6 +290,7 @@ export default function MemoryMatchBoard({ config, onAnswer, onAddPoints, onFini
               tone={cardTones[index]}
               isOpen={isOpen}
               isMatched={isMatched}
+              isMismatch={mismatched.includes(index)}
               theme={config.theme}
               onChoose={chooseCard}
             />

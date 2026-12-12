@@ -29,6 +29,7 @@ and the backend terminal.
 - `/games/word-hunt/setup`, `/games/word-hunt/gameplay`, `/games/word-hunt/results`
 - `/games/quick-math/setup`, `/games/quick-math/gameplay`, `/games/quick-math/results`
 - `/games/ball-tracker/setup`, `/games/ball-tracker/gameplay`, `/games/ball-tracker/results`
+- `/leaderboard` — see your own top game scores
 
 ## Where to find code
 
@@ -41,6 +42,7 @@ and the backend terminal.
 - `src/components/AppHeader.jsx` contains the shared game navigation.
 - `src/lib/gameStorage.js` contains shared browser-storage and game helpers.
 - `src/lib/api.js` loads the game list from the backend.
+- `src/lib/scoreSync.js` creates the automatic guest session and syncs saved scores.
 - `src/data/fallbackGames.js` builds a local game list from the game folders.
 - `src/styles.css` contains the app's shared styles and responsive layouts.
 
@@ -72,7 +74,22 @@ or the board type, such as `WordHuntBoard.jsx` and `QuestionBoard.jsx`.
    the results route opens.
 
 The backend provides the home-page catalog. The games and their settings run in
-the frontend, and saved settings and scores stay in the current browser.
+the frontend. Settings and a local score copy stay in the current browser.
+
+## Guest scores and offline sync
+
+No account form is shown. The browser creates an installation ID and uses it to
+get a guest profile when it is online. Finishing a game saves the score locally
+first. While offline, scores wait in `localStorage` and are not sent to the
+backend. The app syncs them on reconnect or the next online app visit.
+
+Each game's local best score is shared across its modes, difficulties, and
+themes. Existing setup-specific scores are combined into that one best score
+when the game is opened. The backend stores one all-time best and the latest five
+plays per guest and game. The personal leaderboard is online-only. Select a game
+to see your latest five scores for that game, ranked from highest to lowest.
+Other players' scores are not returned. See `../backend/README.md` for the guest
+auth, score sync, and leaderboard API details.
 
 ## Add or update a game
 

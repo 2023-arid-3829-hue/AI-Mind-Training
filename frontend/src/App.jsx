@@ -2,7 +2,9 @@ import React, { useEffect, useState } from 'react';
 import AppHeader from './components/AppHeader.jsx';
 import GameExperience from './components/shared/GameExperience.jsx';
 import HomePage from './pages/HomePage.jsx';
+import LeaderboardPage from './pages/LeaderboardPage.jsx';
 import { getGame } from './games/index.js';
+import { syncPendingScores } from './lib/scoreSync.js';
 
 // Only these screens are valid after a game name in the URL.
 const validScreens = new Set(['setup', 'gameplay', 'results']);
@@ -38,6 +40,12 @@ export default function App() {
   // The current URL decides which page and game screen the player sees.
   const [pathname, setPathname] = useState(window.location.pathname);
 
+  useEffect(() => {
+    syncPendingScores();
+    window.addEventListener('online', syncPendingScores);
+    return () => window.removeEventListener('online', syncPendingScores);
+  }, []);
+
   // Listen for browser Back/Forward so React stays in sync with the URL.
   useEffect(() => {
     const onPopState = () => setPathname(window.location.pathname);
@@ -45,6 +53,7 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
   const isHome = pathname === '/';
+  const isLeaderboard = pathname === '/leaderboard';
 
   // This class lets the home page use its own background and layout styles.
   useEffect(() => {
@@ -59,12 +68,14 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      {!isHome && (
+      {!isHome && !isLeaderboard && (
         <AppHeader onHome={() => navigate('/')} isPlaying={isPlaying} />
       )}
 
       {isHome ? (
         <HomePage onNavigate={navigate} />
+      ) : isLeaderboard ? (
+        <LeaderboardPage onNavigate={navigate} />
       ) : game ? (
         <GameExperience key={game.id} game={game} screen={screen} onNavigate={navigate} />
       ) : (

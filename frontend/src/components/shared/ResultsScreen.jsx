@@ -51,7 +51,7 @@ export default function ResultsScreen({ game, result, onPlayAgain, onHome }) {
         <p className="footnote">
           {game.getSummary(result)}
           <br />
-          Fully offline · Your best stays on this device
+          Your score is saved on this device and syncs when you are online.
         </p>
       </section>
       <section className="result-details">

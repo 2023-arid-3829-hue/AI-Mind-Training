@@ -2,9 +2,11 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   bestScoreKey,
   formatClock,
+  readBestScore,
   readStorage,
   writeStorage,
 } from '../../lib/gameStorage.js';
+import { syncPendingScores } from '../../lib/scoreSync.js';
 
 function createInitialStats(total) {
   return {
@@ -51,7 +53,7 @@ export default function GamePlayScreen({ game, config, onFinish }) {
     finished.current = true;
     const current = statsRef.current;
     const seconds = readElapsed();
-    const previous = Number(readStorage(bestScoreKey(game, config), 0)) || 0;
+    const previous = readBestScore(game, config);
     const accuracyCount = game.getAccuracyTotal
       ? game.getAccuracyTotal(current)
       : current.attempts;
@@ -70,6 +72,22 @@ export default function GamePlayScreen({ game, config, onFinish }) {
     };
     writeStorage(bestScoreKey(game, config), result.best);
     writeStorage(`${game.id}:result`, result);
+    // Keep a local outbox entry. The sync helper sends it only when online.
+    const savedOutbox = readStorage('score-sync-outbox', []);
+    const outbox = Array.isArray(savedOutbox) ? savedOutbox : [];
+    const sessionId = window.crypto?.randomUUID
+      ? window.crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    outbox.push({
+      sessionId,
+      gameKey: game.id,
+      score: current.score,
+      accuracy,
+      duration: Math.round(seconds),
+      playedAt: new Date().toISOString(),
+    });
+    writeStorage('score-sync-outbox', outbox);
+    syncPendingScores();
     onFinish();
   }, [config, game, onFinish, readElapsed]);
   const recordAnswer = useCallback(

@@ -10,6 +10,7 @@ const authRoutes = require('./routes/authRoutes');
 const gameRoutes = require('./routes/gameRoutes');
 const sessionRoutes = require('./routes/sessionRoutes');
 const progressRoutes = require('./routes/progressRoutes');
+const scoreRoutes = require('./routes/scoreRoutes');
 
 const app = express();
 
@@ -30,6 +31,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/games', gameRoutes);
 app.use('/api/sessions', sessionRoutes);
 app.use('/api/progress', progressRoutes);
+app.use('/api/scores', scoreRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ success: false, message: 'API route not found' });

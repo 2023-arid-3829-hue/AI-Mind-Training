@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { FALLBACK_GAMES } from '../data/fallbackGames.js';
 import { fetchGames } from '../lib/api.js';
 import { getGameByApiKey } from '../games/index.js';
+import { makeConfig, readBestScore } from '../lib/gameStorage.js';
 
 function GameCard({ game, onNavigate }) {
   // The API provides an icon key; use it to find this game's route and local display details.
@@ -15,7 +16,7 @@ function GameCard({ game, onNavigate }) {
   const description = game.description || meta.cardDescription;
   const mode = game.mode || modeSetting.defaultValue;
   const difficulty = game.difficulty || difficultySetting.defaultValue;
-  const best = Number(game.bestScore) || 0;
+  const best = readBestScore(meta, makeConfig(meta));
   const title = game.title || meta.title;
   const HomeIcon = meta.HomeIcon;
   const modeAndDifficulty = `${String(mode).toUpperCase()} · ${String(difficulty).toUpperCase()}`;
@@ -107,7 +108,13 @@ export default function HomePage({ onNavigate }) {
             </span>
             MIND·POP
           </a>
-          <a className="nav-link" href="#games">All Games</a>
+          <div className="home-links">
+            <a className="nav-link" href="#games">All Games</a>
+            <a className="nav-link" href="/leaderboard" onClick={event => {
+              event.preventDefault();
+              onNavigate('/leaderboard');
+            }}>Leaderboard</a>
+          </div>
         </nav>
         <div className="offline">Five brain games · Ready to play</div>
       </header>

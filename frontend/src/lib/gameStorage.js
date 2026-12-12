@@ -55,8 +55,33 @@ export function makeConfig(game) {
 }
 
 export function bestScoreKey(game, config) {
-  const hasThemeSetting = game.settings.some(setting => setting.key === 'theme');
-  const theme = hasThemeSetting ? config.theme : '';
+  // A game's best score is shared across all modes, difficulties, and themes.
+  return `${game.id}:best:all`;
+}
 
-  return `${game.id}:best:${config.mode}:${config.difficulty}:${theme}`;
+export function readBestScore(game, config) {
+  const key = bestScoreKey(game, config);
+  const savedBest = Number(readStorage(key, 0)) || 0;
+  const settings = game.settings.filter(setting => (
+    ['mode', 'difficulty', 'theme'].includes(setting.key)
+  ));
+
+  // Older versions stored separate scores for each setup. Keep the highest one.
+  const readOldScores = (index, oldConfig) => {
+    if (index === settings.length) {
+      const theme = oldConfig.theme || '';
+      const oldKey = `${game.id}:best:${oldConfig.mode}:${oldConfig.difficulty}:${theme}`;
+      return Number(readStorage(oldKey, 0)) || 0;
+    }
+
+    const setting = settings[index];
+    return Math.max(...setting.options.map(option => readOldScores(index + 1, {
+      ...oldConfig,
+      [setting.key]: option.value,
+    })));
+  };
+
+  const best = Math.max(savedBest, readOldScores(0, {}));
+  if (best !== savedBest) writeStorage(key, best);
+  return best;
 }

@@ -1,5 +1,5 @@
 import React from "react";
-import { bestScoreKey, readStorage } from '../../lib/gameStorage.js';
+import { readBestScore } from '../../lib/gameStorage.js';
 
 function ChoiceGroup({ setting, value, onChange }) {
   return (
@@ -28,7 +28,7 @@ function ChoiceGroup({ setting, value, onChange }) {
 }
 
 export default function SetupScreen({ game, config, onConfigChange, onStart }) {
-  const best = Number(readStorage(bestScoreKey(game, config), 0)) || 0;
+  const best = readBestScore(game, config);
   const SetupInfo = game.SetupInfo;
 
   return (
